@@ -1,1 +1,55 @@
-
+name: smn
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,37 * * * *'
+permissions:
+  contents: write
+jobs:
+  smn:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cat > /tmp/s.py <<'FIN'
+          import urllib.request as U, xml.etree.ElementTree as E, time, datetime as D
+          LAT,LON=-33.679,-59.666
+          def leer(u):
+              for i in range(3):
+                  try: return E.fromstring(U.urlopen(U.Request(u,headers={"User-Agent":"curl/8"}),timeout=30).read())
+                  except Exception:
+                      if i==2: raise
+                      time.sleep(3)
+          def t(n,k): return next((e.text or "" for e in n.iter() if e.tag.split("}")[-1]==k),"").strip()
+          def todos(n,k): return [e for e in n.iter() if e.tag.split("}")[-1]==k]
+          def dentro(p):
+              v=[tuple(map(float,x.split(","))) for x in p.split()]; d=False
+              for (a,b),(c,e) in zip(v,v[-1:]+v[:-1]):
+                  if (a>LAT)!=(c>LAT) and LON<(e-b)*(LAT-a)/(c-a)+b: d=not d
+              return d
+          ok=True; links=set(); al={}; fuera=set()
+          for f in ["https://ssl.smn.gob.ar/CAP/AR.php","https://ssl.smn.gob.ar/feeds/CAP/avisocortoplazo/rss_acpCAP.xml"]:
+              try: links|={t(i,"link") for i in todos(leer(f),"item")}
+              except Exception as x: ok=False; print(f,x)
+          for l in links:
+              try:
+                  a=leer(l); tipo=t(a,"msgType")
+                  if tipo!="Alert": fuera|={r.split(",")[1] for r in t(a,"references").split()}
+                  if tipo=="Cancel" or t(a,"status")!="Actual": continue
+                  for i in todos(a,"info"):
+                      v=t(i,"expires")
+                      if v and D.datetime.fromisoformat(v)<D.datetime.now(D.timezone.utc): continue
+                      ps=[p.text for p in todos(i,"polygon")]
+                      if not ps: ok=False
+                      if any(dentro(p) for p in ps):
+                          al[t(a,"identifier")]=" ".join((t(i,"headline") or t(i,"event")).split())+(" (vence "+v[8:10]+"/"+v[5:7]+" "+v[11:16]+")" if v else "")
+              except Exception as x: ok=False; print(l,x)
+          txt=[str(int(time.time())),"1" if ok else "0"]+[k+"|"+x for k,x in al.items() if k not in fuera]
+          open("smn.txt","w").write("\n".join(txt)+"\n"); print(*txt,sep="\n")
+          FIN
+          python3 /tmp/s.py
+          git config user.name bot
+          git config user.email bot@users.noreply.github.com
+          git add smn.txt
+          git commit -m "alertas"
+          git push
