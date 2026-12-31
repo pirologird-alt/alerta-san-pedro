@@ -1,0 +1,15 @@
+name: prueba
+on: workflow_dispatch
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for u in https://ssl.smn.gob.ar/CAP/AR.php https://ssl.smn.gob.ar/feeds/CAP/avisocortoplazo/rss_acpCAP.xml https://www.ina.gob.ar/
+          do
+            echo "== $u"
+            curl -sL -m 40 -o r.txt -w "codigo %{http_code}, %{size_download} bytes\n" "$u" || echo "fallo"
+          done
+          l=$(curl -sL -m 40 https://ssl.smn.gob.ar/CAP/AR.php | grep -o '<link>[^<]*xml</link>' | head -1 | sed 's/<[^>]*>//g')
+          echo "== aviso $l"
+          [ -n "$l" ] && curl -sL -m 40 -o a.xml -w "codigo %{http_code}\n" "$l" || echo "sin aviso"
