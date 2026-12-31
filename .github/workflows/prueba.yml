@@ -5,4 +5,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl -sL -m 40 https://ssl.smn.gob.ar/CAP/AR.php | head -c 1500
+          sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils >/dev/null
+          curl -sL -m 60 https://www.ina.gov.ar/alerta/ > p.html
+          grep -oi 'href="[^"]*\.pdf[^"]*"' p.html | cut -d'"' -f2 | head -15 > l.txt
+          while read u
+          do
+            case "$u" in http*) ;; /*) u="https://www.ina.gov.ar$u";; *) u="https://www.ina.gov.ar/alerta/$u";; esac
+            echo "== $u"
+            curl -sL -m 60 "$u" -o a.pdf && pdftotext -layout a.pdf - | grep -i -B1 -A2 "san pedro" | head -12
+          done < l.txt
