@@ -31,7 +31,7 @@ jobs:
           for f in ["https://ssl.smn.gob.ar/CAP/AR.php","https://ssl.smn.gob.ar/feeds/CAP/avisocortoplazo/rss_acpCAP.xml"]:
               try: links|={t(i,"link") for i in todos(leer(f),"item")}
               except Exception as x: ok=False; print(f,x)
-          for l in links:
+          for l in [x.replace("http://forms.smn.gob.ar","https://ssl.smn.gob.ar") for x in links if x.endswith(".xml")]:
               try:
                   a=leer(l); tipo=t(a,"msgType")
                   if tipo!="Alert": fuera|={r.split(",")[1] for r in t(a,"references").split()}
